@@ -369,9 +369,7 @@ document.getElementById("fullscreen-btn").addEventListener("click", toggleFullsc
 document.getElementById("toggle-map-btn").addEventListener("click", () => toggleBigMap());
 document.getElementById("close-bigmap-btn").addEventListener("click", () => toggleBigMap(false));
 document.getElementById("close-modal-btn").addEventListener("click", closeJobModal);
-
 document.getElementById("toggle-lights-btn")?.addEventListener("click", toggleLights);
-
 document.getElementById("upgrade-btn").addEventListener("click", async () => {
     try {
         const res = await fetch("/api/upgrade", { method: "POST" });
@@ -419,8 +417,8 @@ function openJobModal(center, deliveredJob, reward, onTime) {
     const banner = document.getElementById("delivery-banner");
     if (deliveredJob && reward > 0) {
         banner.textContent = onTime
-            ? `✅ Pünktlich geliefert: „${deliveredJob.cargo}“ (+${reward} €)`
-            : `⚠️ Verspätet geliefert: „${deliveredJob.cargo}“ (+${reward} € Teilvergütung)`;
+            ? `Pünktlich geliefert: „${deliveredJob.cargo}“ (+${reward} €)`
+            : `Verspätet geliefert: „${deliveredJob.cargo}“ (+${reward} € Teilvergütung)`;
     } else {
         banner.textContent = "";
     }
@@ -500,8 +498,8 @@ function updateLiveTelemetry(dtSec) {
         document.getElementById("hud-rem-dist").textContent = `${remKm} km`;
         document.getElementById("hud-rem-time").textContent = formatSeconds(remainingTimeSec);
     } else {
-        document.getElementById("hud-rem-dist").textContent = "–";
-        document.getElementById("hud-rem-time").textContent = "–";
+        document.getElementById("hud-rem-dist").textContent = "-";
+        document.getElementById("hud-rem-time").textContent = "-";
     }
 }
 
