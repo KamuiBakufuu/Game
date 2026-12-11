@@ -95,6 +95,8 @@ const truck = {
     speed: 0,
 };
 
+let roadCollisionPath = null;
+
 function isPointInRect(px, py, rect, margin = 0) {
     return (
         px >= rect.x - margin &&
@@ -506,11 +508,24 @@ function update(dtSec) {
             if (keys["d"] || keys["arrowright"]) truck.angle += turnRate * dir;
         }
 
-        truck.x += Math.cos(truck.angle) * truck.speed;
-        truck.y += Math.sin(truck.angle) * truck.speed;
+        const nextX = Math.max(80, Math.min(WORLD.width - 80, truck.x + Math.cos(truck.angle) * truck.speed));
+        const nextY = Math.max(80, Math.min(WORLD.height - 80, truck.y + Math.sin(truck.angle) * truck.speed));
 
-        truck.x = Math.max(80, Math.min(WORLD.width - 80, truck.x));
-        truck.y = Math.max(80, Math.min(WORLD.height - 80, truck.y));
+        if (isCabOnRoad(nextX, nextY, truck.angle)) {
+            truck.x = nextX;
+            truck.y = nextY;
+        } else if (isCabOnRoad(nextX, truck.y, truck.angle)) {
+            // Sanft entlang der X-Achse weitergleiten
+            truck.x = nextX;
+            truck.speed *= 0.85;
+        } else if (isCabOnRoad(truck.x, nextY, truck.angle)) {
+            // Sanft entlang der Y-Achse weitergleiten
+            truck.y = nextY;
+            truck.speed *= 0.85;
+        } else {
+            // Grünfläche blockiert die Zugmaschine -> abbremsen
+            truck.speed = 0;
+        }
 
         checkLogisticsCenters();
     }
@@ -652,4 +667,74 @@ function showToast(message, type = "info", durationMs = 3000) {
 function toggleLights() {
     lightsOn = !lightsOn;
     const labelEl = document.getElementById("hud-lights");
+}
+
+function buildRoadCollisionPath() {
+    const path2d = new Path2D();
+    const curveRadius = 340;
+
+    for (const points of ROAD_PATHS) {
+        if (!points || points.length === 0) continue;
+        path2d.moveTo(points[0][0], points[0][1]);
+
+        if (points.length === 2) {
+            path2d.lineTo(points[1][0], points[1][1]);
+            continue;
+        }
+
+        for (let i = 1; i < points.length - 1; i++) {
+            const prev = points[i - 1];
+            const curr = points[i];
+            const next = points[i + 1];
+            const len1 = Math.hypot(curr[0] - prev[0], curr[1] - prev[1]);
+            const len2 = Math.hypot(next[0] - curr[0], next[1] - curr[1]);
+            const safeRadius = Math.min(curveRadius, len1 * 0.45, len2 * 0.45);
+            path2d.arcTo(curr[0], curr[1], next[0], next[1], safeRadius);
+        }
+
+        const last = points[points.length - 1];
+        path2d.lineTo(last[0], last[1]);
+    }
+    return path2d;
+}
+
+// Prüft, ob ein einzelner Weltpunkt auf Asphalt, im HQ oder in einem Logistikzentrum liegt
+function isPointOnDrivableSurface(px, py) {
+    if (!roadCollisionPath) {
+        roadCollisionPath = buildRoadCollisionPath();
+    }
+
+    // 1. Im blauen HQ oder einem roten Logistikzentrum?
+    if (isPointInRect(px, py, HQ_ZONE, 20)) return true;
+    for (const c of LOGISTICS_CENTERS) {
+        if (isPointInRect(px, py, c, 20)) return true;
+    }
+
+    // 2. Auf der Straße (Straßenbreite 220 + kleiner Randpuffer für die Vorderräder)
+    ctx.save();
+    ctx.lineCap = "round";
+    ctx.lineJoin = "round";
+    ctx.lineWidth = 235;
+    const onRoad = ctx.isPointInStroke(roadCollisionPath, px, py);
+    ctx.restore();
+
+    return onRoad;
+}
+
+// Prüft NUR den vorderen Teil des LKWs (Zugmaschine / Fahrerhaus) – der Anhänger dahinter darf auf die Grünfläche
+function isCabOnRoad(cabX, cabY, angle) {
+    const cos = Math.cos(angle);
+    const sin = Math.sin(angle);
+    // Seitlicher Vektor (links/rechts der Zugmaschine)
+    const sideX = -sin;
+    const sideY = cos;
+
+    // 3 Prüfpunkte nur im Bereich der Zugmaschine (Schnauze + linke/rechte Vorderachse)
+    const checkPoints = [
+        { x: cabX + cos * 22, y: cabY + sin * 22 },                             // Schnauze vorn
+        { x: cabX - cos * 15 + sideX * 32, y: cabY - sin * 15 + sideY * 32 },   // Vorderrad rechts
+        { x: cabX - cos * 15 - sideX * 32, y: cabY - sin * 15 - sideY * 32 },   // Vorderrad links
+    ];
+
+    return checkPoints.every((pt) => isPointOnDrivableSurface(pt.x, pt.y));
 }

@@ -100,6 +100,10 @@ def serialize_state():
 def index():
     return render_template("index.html", state=serialize_state())
 
+@app.route("/home")
+def home():
+    return render_template("home.html")
+
 
 @app.route("/api/enter-center", methods=["POST"])
 def enter_center():
