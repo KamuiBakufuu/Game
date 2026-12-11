@@ -104,6 +104,9 @@ def index():
 def home():
     return render_template("home.html")
 
+@app.route("/auth", methods=["GET", "POST"])
+def auth_page():
+    return render_template("auth.html")
 
 @app.route("/api/enter-center", methods=["POST"])
 def enter_center():

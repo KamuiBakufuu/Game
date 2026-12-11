@@ -1,0 +1,19 @@
+<header class="top-bar">
+    <button class="burger-btn" id="burger-btn" onclick="toggleSidebar()">
+    ☰
+    </button>
+    <div id="user-info" class="user-info">
+        <span id="user-email"></span>
+        <button id="login-home" class="top-bar-button" style="display: none;">Login</button>
+        <button id="nav-logout-btn" class="nav-btn" style="display: none;">Abmelden</button>
+    </div>
+
+    <div id="user-info" class="user-info">
+        
+        <!-- Punktestand des Nutzers -->
+        <span id="user-points" class="points-badge"></span>
+
+        <a href="{{ url_for('auth_page') }}" id="nav-login-btn" class="nav-btn">Anmelden</a>
+        <button id="nav-logout-btn" class="nav-btn" style="display: none;">Abmelden</button>
+    </div>
+</header>

@@ -550,6 +550,7 @@ function drawFirstPersonTopDownView() {
     ctx.translate(-truck.x, -truck.y);
     drawRoadNetwork(ctx, 220, true);
     drawRoadsideTrees(ctx);
+    drawCityLanterns(ctx);
     ctx.restore();
 
     // 2. LKW zeichnen – mit der Schnauze exakt am Drehpunkt (screenPivotX, screenPivotY)
@@ -737,4 +738,82 @@ function isCabOnRoad(cabX, cabY, angle) {
     ];
 
     return checkPoints.every((pt) => isPointOnDrivableSurface(pt.x, pt.y));
+}
+
+const lanternImg = new Image();
+lanternImg.src = "/static/lantern.png";
+
+// Straßenabschnitte in der Stadt (Bad Wiesnberghofheim & Bydgoszcz - Bromberg)
+const CITY_PATH_INDICES = [0, 1, 2, 3, 4, 8, 9, 10, 11];
+
+function generateCityLanterns() {
+    const lanterns = [];
+    const roadHalfWidth = 115;
+    const curbOffset = roadHalfWidth + 42; // Direkt am Straßenrand / Gehweg
+    const stepSpacing = 380;
+
+    for (const pathIdx of CITY_PATH_INDICES) {
+        const path = ROAD_PATHS[pathIdx];
+        if (!path) continue;
+
+        for (let i = 0; i < path.length - 1; i++) {
+            const [x1, y1] = path[i];
+            const [x2, y2] = path[i + 1];
+            const segLen = Math.hypot(x2 - x1, y2 - y1);
+            if (segLen < 240) continue;
+
+            const dirX = (x2 - x1) / segLen;
+            const dirY = (y2 - y1) / segLen;
+            const normX = -dirY;
+            const normY = dirX;
+            const segAngle = Math.atan2(dirY, dirX);
+
+            for (let dist = 200; dist < segLen - 180; dist += stepSpacing) {
+                const baseX = x1 + dirX * dist;
+                const baseY = y1 + dirY * dist;
+
+                for (const side of [-1, 1]) {
+                    const lx = baseX + normX * side * curbOffset;
+                    const ly = baseY + normY * side * curbOffset;
+
+                    const insideHq = isPointInRect(lx, ly, HQ_ZONE, 60);
+                    const insideCenter = LOGISTICS_CENTERS.some((c) => isPointInRect(lx, ly, c, 80));
+                    if (insideHq || insideCenter) continue;
+
+                    // Etwas größeren Abstand zur Fahrbahnmitte wahren, damit der Mast nicht auf dem Asphalt steht
+                    if (isNearAnyRoad(lx, ly, roadHalfWidth + 24)) continue;
+
+                    // Im Sprite zeigt der Lichtkopf nach links (-X) und der Sockel nach rechts (+X):
+                    // Für side = -1 (linke Straßenseite) soll der Lichtkopf nach rechts (+norm) zur Straße zeigen (+Math.PI)
+                    // Für side = +1 (rechte Straßenseite) soll der Lichtkopf nach links (-norm) zur Straße zeigen (0)
+                    const facingAngle = segAngle + (side === -1 ? Math.PI : 0);
+
+                    lanterns.push({
+                        x: lx,
+                        y: ly,
+                        angle: facingAngle,
+                        size: 92,
+                    });
+                }
+            }
+        }
+    }
+    return lanterns;
+}
+
+const CITY_LANTERNS = generateCityLanterns();
+
+function drawCityLanterns(targetCtx, lanternSizeScale = 1) {
+    if (!lanternImg.complete || lanternImg.naturalWidth === 0) return;
+
+    for (const l of CITY_LANTERNS) {
+        const w = l.size * lanternSizeScale;
+        const h = (lanternImg.naturalHeight / lanternImg.naturalWidth) * w;
+
+        targetCtx.save();
+        targetCtx.translate(l.x, l.y);
+        targetCtx.rotate(l.angle);
+        targetCtx.drawImage(lanternImg, -w / 2, -h / 2, w, h);
+        targetCtx.restore();
+    }
 }
