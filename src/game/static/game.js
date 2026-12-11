@@ -4,18 +4,23 @@ const minimapCanvas = document.getElementById("minimapCanvas");
 const mmCtx = minimapCanvas.getContext("2d");
 const bigMapCanvas = document.getElementById("bigMapCanvas");
 const bigCtx = bigMapCanvas.getContext("2d");
+
 const truckImg = new Image();
 truckImg.src = "/static/truck.png";
 const truckLightsImg = new Image();
 truckLightsImg.src = "/static/truck_lights_on.png";
 
-let lightsOn = false;
-let state = window.INITIAL_STATE;
-let isBigMapOpen = false;
-let isJobModalOpen = false;
-let centerCooldown = 0;
-let remainingTimeSec = null;
-let lastFrameTime = performance.now();
+const cabDayImg = new Image();
+cabDayImg.src = "/static/LKW_Tag_Vorne.png";
+
+const trailerDayImg = new Image();
+trailerDayImg.src = "/static/LKW_Tag_Hinten.png";
+
+const cabNightImg = new Image();
+cabNightImg.src = "/static/LKW_Nacht_Vorne.png";
+
+const trailerNightImg = new Image();
+trailerNightImg.src = "/static/LKW_Nacht_Hinten.png";
 
 // Deutlich in die Länge gezogene Welt (15600 x 6200) für lange Überlandfahrten
 const WORLD = { width: 15600, height: 6200 };
@@ -76,6 +81,30 @@ const MAP_LABELS = [
     { text: "Logistikzentrum Wozniakowicz", x: 14100, y: 5900, color: "#fca5a5" },
 ];
 
+// Zugmaschine (vorne) + nachgezogener Anhänger (hinten)
+const TRAILER_LENGTH = 135;
+const HITCH_OFFSET = 32;
+const startX = HQ_ZONE.x + HQ_ZONE.w / 2;
+const startY = HQ_ZONE.y + HQ_ZONE.h / 2;
+const startAngle = Math.PI / 2;
+
+const truck = {
+    x: startX,
+    y: startY,
+    angle: startAngle,
+    speed: 0,
+    trailerX: startX - Math.cos(startAngle) * (TRAILER_LENGTH + HITCH_OFFSET),
+    trailerY: startY - Math.sin(startAngle) * (TRAILER_LENGTH + HITCH_OFFSET),
+    trailerAngle: startAngle,
+};
+
+let lightsOn = false;
+let state = window.INITIAL_STATE;
+let isBigMapOpen = false;
+let isJobModalOpen = false;
+let centerCooldown = 0;
+let remainingTimeSec = null;
+let lastFrameTime = performance.now();
 
 const treeImg = new Image();
 treeImg.src = "/static/tree.png";
@@ -88,12 +117,6 @@ const CITY_EXCLUSION_ZONES = [
 
 // Indizes in ROAD_PATHS, die Überlandstraßen / B 67 darstellen
 const RURAL_PATH_INDICES = [5, 6, 7, 12];
-const truck = {
-    x: HQ_ZONE.x + HQ_ZONE.w / 2,
-    y: HQ_ZONE.y + HQ_ZONE.h / 2,
-    angle: Math.PI / 2,
-    speed: 0,
-};
 
 let roadCollisionPath = null;
 
@@ -104,6 +127,28 @@ function isPointInRect(px, py, rect, margin = 0) {
         py >= rect.y - margin &&
         py <= rect.y + rect.h + margin
     );
+}
+
+function updateTrailerPhysics() {
+    // Sattelkupplung liegt leicht hinter dem Referenzpunkt der Zugmaschine
+    const hitchX = truck.x - Math.cos(truck.angle) * HITCH_OFFSET;
+    const hitchY = truck.y - Math.sin(truck.angle) * HITCH_OFFSET;
+
+    // Vektor vom Anhängerzentrum zur Kupplung
+    let dx = hitchX - truck.trailerX;
+    let dy = hitchY - truck.trailerY;
+    const dist = Math.hypot(dx, dy);
+
+    if (dist > 0.0001) {
+        // Anhänger richtet sich in Richtung Kupplung aus
+        truck.trailerAngle = Math.atan2(dy, dx);
+
+        // Starre Deichsel/Sattelverbindung auf konstanter Länge TRAILER_LENGTH halten
+        const ux = dx / dist;
+        const uy = dy / dist;
+        truck.trailerX = hitchX - ux * TRAILER_LENGTH;
+        truck.trailerY = hitchY - uy * TRAILER_LENGTH;
+    }
 }
 
 function isNearAnyRoad(px, py, minClearance = 190) {
@@ -528,6 +573,7 @@ function update(dtSec) {
         }
 
         checkLogisticsCenters();
+        updateTrailerPhysics();
     }
     updateLiveTelemetry(dtSec);
 }
@@ -535,15 +581,14 @@ function update(dtSec) {
 // Truck sitzt unten im Bild und zeigt fest nach oben (Fahrerhaus vorn); die Welt dreht & scrollt um ihn herum
 // Truck sitzt deutlich größer am unteren Bildschirmrand (Fahrerhaus oben, Ladefläche unten)
 function drawFirstPersonTopDownView() {
-    ctx.fillStyle = "#2b3d28";
+    ctx.fillStyle = lightsOn ? "#1b281a" : "#2b3d28";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
 
-    // Drehpunkt auf dem Bildschirm: liegt jetzt an der Schnauze / Vorderachse des LKWs
     const screenPivotX = canvas.width * 0.5;
-    const screenPivotY = canvas.height * 0.62;
+    const screenPivotY = canvas.height * 0.60;
     const worldForwardAngle = truck.angle + Math.PI / 2;
 
-    // 1. Welt um die Schnauze des LKWs drehen und verschieben
+    // 1. Welt um die Zugmaschine drehen und verschieben
     ctx.save();
     ctx.translate(screenPivotX, screenPivotY);
     ctx.rotate(-worldForwardAngle);
@@ -553,39 +598,56 @@ function drawFirstPersonTopDownView() {
     drawCityLanterns(ctx);
     ctx.restore();
 
-    // 2. LKW zeichnen – mit der Schnauze exakt am Drehpunkt (screenPivotX, screenPivotY)
+    const useNight = Boolean(lightsOn);
+    const cabImg = useNight
+        ? (cabNightImg.complete && cabNightImg.naturalWidth > 0 ? cabNightImg : cabDayImg)
+        : (cabDayImg.complete && cabDayImg.naturalWidth > 0 ? cabDayImg : cabNightImg);
+    const trailerImg = useNight
+        ? (trailerNightImg.complete && trailerNightImg.naturalWidth > 0 ? trailerNightImg : trailerDayImg)
+        : (trailerDayImg.complete && trailerDayImg.naturalWidth > 0 ? trailerDayImg : trailerNightImg);
+
+    const drawW = Math.max(150, Math.min(240, canvas.width * 0.14));
+    const refCabRatio = (cabDayImg.complete && cabDayImg.naturalWidth > 0)
+        ? cabDayImg.naturalHeight / cabDayImg.naturalWidth
+        : 1;
+    const baseCabH = refCabRatio * drawW;
+
+    // 2. Anhänger relativ zur Zugmaschine berechnen und zeichnen (liegt hinter der Zugmaschine)
+    const relTrailerX = truck.trailerX - truck.x;
+    const relTrailerY = truck.trailerY - truck.y;
+
+    // Welt-Differenz in das rotierte Bildschirm-Koordinatensystem umrechnen
+    const cosRot = Math.cos(-worldForwardAngle);
+    const sinRot = Math.sin(-worldForwardAngle);
+    const screenTrailerX = screenPivotX + (relTrailerX * cosRot - relTrailerY * sinRot);
+    const screenTrailerY = screenPivotY + (relTrailerX * sinRot + relTrailerY * cosRot);
+    const relTrailerAngle = truck.trailerAngle - truck.angle;
+
+    ctx.save();
+    ctx.translate(screenTrailerX, screenTrailerY);
+    ctx.rotate(relTrailerAngle);
+    if (trailerImg.complete && trailerImg.naturalWidth > 0) {
+        const trailerH = (trailerImg.naturalHeight / trailerImg.naturalWidth) * drawW;
+        // Hinter der Zugmaschine nach unten (+Y) versetzen
+        ctx.drawImage(trailerImg, -drawW / 2, baseCabH * 0.22, drawW, trailerH);
+    } else {
+        ctx.fillStyle = "#d1d5db";
+        ctx.fillRect(-drawW * 0.32, baseCabH * 0.25, drawW * 0.64, drawW * 1.45);
+    }
+    ctx.restore();
+
+    // 3. Zugmaschine (Fahrerhaus) vorne am Drehpunkt zeichnen
     ctx.save();
     ctx.translate(screenPivotX, screenPivotY);
-
-    const useLights = lightsOn && truckLightsImg.complete && truckLightsImg.naturalWidth > 0;
-    const activeImg = useLights ? truckLightsImg : truckImg;
-
-    if (activeImg.complete && activeImg.naturalWidth > 0) {
-        const drawW = Math.max(150, Math.min(240, canvas.width * 0.14));
-
-        // Referenzhöhe des normalen LKWs ohne Lichtkegel
-        const baseRatio = (truckImg.complete && truckImg.naturalWidth > 0)
-            ? truckImg.naturalHeight / truckImg.naturalWidth
-            : activeImg.naturalHeight / activeImg.naturalWidth;
-        const baseDrawH = baseRatio * drawW;
-
-        // Tatsächliche Zeichenhöhe des aktiven Bildes (bei Licht inkl. Lichtkegel oben)
-        const activeDrawH = (activeImg.naturalHeight / activeImg.naturalWidth) * drawW;
-
-        // Höhe des reinen Lichtkegels oberhalb der Schnauze
-        const lightConeHeight = Math.max(0, activeDrawH - baseDrawH);
-
-        // Position der Schnauze innerhalb des normalen Truck-Sprites (ca. 14 % von dessen Oberkante)
-        const snoutOffsetInBase = baseDrawH * 0.14;
-
-        // Wenn Licht an ist, schieben wir das Bild um lightConeHeight nach oben,
-        // damit die Schnauze exakt auf Y = 0 (dem Drehpunkt) bleibt und der Lichtkegel nach vorn (-Y) ragt
-        const drawTopY = -snoutOffsetInBase - (useLights ? lightConeHeight : 0);
-
-        ctx.drawImage(activeImg, -drawW / 2, drawTopY, drawW, activeDrawH);
+    if (cabImg.complete && cabImg.naturalWidth > 0) {
+        const activeCabH = (cabImg.naturalHeight / cabImg.naturalWidth) * drawW;
+        const lightConeExtra = useNight ? Math.max(0, activeCabH - baseCabH) : 0;
+        const snoutOffset = baseCabH * 0.14;
+        const drawTopY = -snoutOffset - lightConeExtra;
+        ctx.drawImage(cabImg, -drawW / 2, drawTopY, drawW, activeCabH);
     } else {
         ctx.fillStyle = "#ef4444";
-        ctx.fillRect(-65, -20, 130, 290);
+        ctx.fillRect(-drawW * 0.32, -20, drawW * 0.64, baseCabH * 0.55);
     }
     ctx.restore();
 }
@@ -668,6 +730,8 @@ function showToast(message, type = "info", durationMs = 3000) {
 function toggleLights() {
     lightsOn = !lightsOn;
     const labelEl = document.getElementById("hud-lights");
+    if (labelEl) labelEl.textContent = lightsOn ? "An" : "Aus";
+    showToast(lightsOn ? "Nachtlicht eingeschaltet" : "Tagfahrlicht aktiv", "info", 1800);
 }
 
 function buildRoadCollisionPath() {
