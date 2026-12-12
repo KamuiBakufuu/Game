@@ -26,13 +26,12 @@ import {
 
 // Firebase-Konfiguration
 const firebaseConfig = {
-    apiKey: "AIzaSyBr58JEf83wtJCTwAz1JgFPTa-T7aevHNU",
-    authDomain: "eroberer-3000.firebaseapp.com",
-    projectId: "eroberer-3000",
-    storageBucket: "eroberer-3000.firebasestorage.app",
-    messagingSenderId: "941189273111",
-    appId: "1:941189273111:web:ed3209a8c3b1df4ba02e52",
-    measurementId: "G-29KR79VK6Z"
+    apiKey: "AIzaSyA5PiEUWqVQAAq9uC40It-ps-UkK4Z7Apg",
+    authDomain: "trucker-s-empire.firebaseapp.com",
+    projectId: "trucker-s-empire",
+    storageBucket: "trucker-s-empire.firebasestorage.app",
+    messagingSenderId: "273771155980",
+    appId: "1:273771155980:web:bfd58347815f34af59d429"
 };
 
 // Firebase, Firestore & Auth initialisieren und exportieren

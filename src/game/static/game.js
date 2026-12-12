@@ -77,7 +77,7 @@ const MAP_LABELS = [
     { text: "Bad Wiesnberghofheim", x: 1350, y: 1120, color: "#e5e7eb" },
     { text: "Logistikzentrum Paschulke", x: 1150, y: 4580, color: "#fca5a5" },
     { text: "B 67", x: 6450, y: 3550, color: "#fde047" },
-    { text: "Bydgoszcz – Bromberg", x: 12750, y: 3250, color: "#e5e7eb" },
+    { text: "Bydgoszcz - Bromberg", x: 12750, y: 3250, color: "#e5e7eb" },
     { text: "Logistikzentrum Wozniakowicz", x: 14100, y: 5900, color: "#fca5a5" },
 ];
 

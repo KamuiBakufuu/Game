@@ -3,7 +3,7 @@
 <head>
     <meta charset="UTF-8">
     <title>Anmeldung - Was deins ist meins</title>
-    <link rel="stylesheet" href="{{ url_for('static', filename='styles.css') }}">
+    <link rel="stylesheet" href="{{ url_for('static', filename='paper.css') }}">
     <script type="module" src="{{ url_for('static', filename='auth/auth.js') }}" defer></script>
     <script src="{{ url_for('static', filename='script.js') }}" defer></script>
 </head>
@@ -12,7 +12,7 @@
     <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSidebar()"></div>
 
     <div class="top-bar">
-        <a href="../index.html">
+        <a href="/home">
             <button id="login-home" class="top-bar-button">Home</button>
         </a>
     </div>
