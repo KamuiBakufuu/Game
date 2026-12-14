@@ -9,26 +9,21 @@ const truckImg = new Image();
 truckImg.src = "/static/truck.png";
 const truckLightsImg = new Image();
 truckLightsImg.src = "/static/truck_lights_on.png";
-
 const cabDayImg = new Image();
 cabDayImg.src = "/static/LKW_Tag_Vorne.png";
-
 const trailerDayImg = new Image();
 trailerDayImg.src = "/static/LKW_Tag_Hinten.png";
-
 const cabNightImg = new Image();
 cabNightImg.src = "/static/LKW_Nacht_Vorne.png";
-
 const trailerNightImg = new Image();
 trailerNightImg.src = "/static/LKW_Nacht_Hinten.png";
+const treeImg = new Image();
+treeImg.src = "/static/tree.png";
+const lanternImg = new Image();
+lanternImg.src = "/static/lantern.png";
 
-// Deutlich in die Länge gezogene Welt (15600 x 6200) für lange Überlandfahrten
 const WORLD = { width: 15600, height: 6200 };
-
-// Garage (HQ) oben links bei Bad Wiesnberghofheim
 const HQ_ZONE = { x: 2100, y: 450, w: 540, h: 380 };
-
-// Logistikzentren (rot markiert)
 const LOGISTICS_CENTERS = [
     {
         id: "paschulke",
@@ -48,27 +43,26 @@ const LOGISTICS_CENTERS = [
     },
 ];
 
-// Langgezogenes Straßennetz mit großen Abständen zwischen den Orten
 const ROAD_PATHS = [
-    // Zufahrt HQ -> Bad Wiesnberghofheim
+    // Bad Wiesnberghofheim
     [[2370, 640], [2370, 1080], [3250, 1080], [3250, 1480], [1250, 1480]],
-    // Stadtnetz Bad Wiesnberghofheim (langgezogene Blöcke)
+    // Stadtnetz Bad Wiesnberghofheim
     [[1250, 1480], [1250, 2450], [2750, 2450], [2750, 1480]],
     [[1250, 2450], [1250, 3680], [3050, 3680], [3050, 2450]],
     [[2080, 2450], [2080, 3680]],
     [[1250, 3020], [2080, 3020]],
-    // Langgezogene Zufahrt zum Logistikzentrum Paschulke (unten links)
+    // Logistikzentrum Paschulke
     [[1250, 3680], [1150, 4150]],
-    // Weite Überland-Verbindung Richtung B 67
+    // Weite Überland-Verbindung Richtung B67
     [[3050, 2980], [4950, 3220], [4650, 2050], [6650, 2280], [6150, 4780]],
-    // Lange Süd-Magistrale B 67 nach Bydgoszcz - Bromberg
+    // B67 nach Bromberg
     [[6150, 4780], [8750, 4780], [9150, 5750], [11350, 5750], [11650, 4920]],
-    // Weitläufiges Netz Bydgoszcz - Bromberg
+    // Stadtnetz Bromberg
     [[8750, 4780], [9250, 3380], [11250, 3480], [11650, 4920]],
     [[11250, 3480], [14100, 3580], [14250, 4620], [11650, 4920]],
     [[11250, 3480], [11250, 5750]],
     [[12550, 4820], [13150, 4050], [15050, 4150], [15050, 4880]],
-    // Lange Zufahrt zum Logistikzentrum Wozniakowicz (unten rechts)
+    // Logistikzentrum Wozniakowicz
     [[14100, 4620], [14100, 5450]],
 ];
 
@@ -76,12 +70,11 @@ const MAP_LABELS = [
     { text: "HQ", x: 2370, y: 390, color: "#60a5fa" },
     { text: "Bad Wiesnberghofheim", x: 1350, y: 1120, color: "#e5e7eb" },
     { text: "Logistikzentrum Paschulke", x: 1150, y: 4580, color: "#fca5a5" },
-    { text: "B 67", x: 6450, y: 3550, color: "#fde047" },
+    { text: "B67", x: 6800, y: 3550, color: "#fde047" },
     { text: "Bydgoszcz - Bromberg", x: 12750, y: 3250, color: "#e5e7eb" },
     { text: "Logistikzentrum Wozniakowicz", x: 14100, y: 5900, color: "#fca5a5" },
 ];
 
-// Zugmaschine (vorne) + nachgezogener Anhänger (hinten)
 const TRAILER_LENGTH = 135;
 const HITCH_OFFSET = 32;
 const startX = HQ_ZONE.x + HQ_ZONE.w / 2;
@@ -106,17 +99,15 @@ let centerCooldown = 0;
 let remainingTimeSec = null;
 let lastFrameTime = performance.now();
 
-const treeImg = new Image();
-treeImg.src = "/static/tree.png";
-
-// Stadtbereiche (Bad Wiesnberghofheim & Bydgoszcz - Bromberg), in denen keine Landstraßen-Bäume stehen sollen
+// Baumfreie Zone (Anordnung vom Anti-Umweltschutzverband)
 const CITY_EXCLUSION_ZONES = [
     { x: 650, y: 850, w: 2650, h: 2950 },   // Bad Wiesnberghofheim
     { x: 8600, y: 3100, w: 6700, h: 2950 }, // Bydgoszcz - Bromberg
 ];
 
-// Indizes in ROAD_PATHS, die Überlandstraßen / B 67 darstellen
+// Baum Zone (Anordnung vom Umweltschutzverband)
 const RURAL_PATH_INDICES = [5, 6, 7, 12];
+const CITY_PATH_INDICES = [0, 1, 2, 3, 4, 8, 9, 10, 11];
 
 let roadCollisionPath = null;
 
@@ -130,7 +121,6 @@ function isPointInRect(px, py, rect, margin = 0) {
 }
 
 function updateTrailerPhysics() {
-    // Sattelkupplung liegt leicht hinter dem Referenzpunkt der Zugmaschine
     const hitchX = truck.x - Math.cos(truck.angle) * HITCH_OFFSET;
     const hitchY = truck.y - Math.sin(truck.angle) * HITCH_OFFSET;
 
@@ -140,14 +130,20 @@ function updateTrailerPhysics() {
     const dist = Math.hypot(dx, dy);
 
     if (dist > 0.0001) {
-        // Anhänger richtet sich in Richtung Kupplung aus
         truck.trailerAngle = Math.atan2(dy, dx);
 
-        // Starre Deichsel/Sattelverbindung auf konstanter Länge TRAILER_LENGTH halten
-        const ux = dx / dist;
-        const uy = dy / dist;
-        truck.trailerX = hitchX - ux * TRAILER_LENGTH;
-        truck.trailerY = hitchY - uy * TRAILER_LENGTH;
+        // Maximaler Knickwinkel
+        let relAngle = truck.trailerAngle - truck.angle;
+        while (relAngle > Math.PI) relAngle -= Math.PI * 2;
+        while (relAngle < -Math.PI) relAngle += Math.PI * 2;
+        const maxJackknife = Math.PI * 0.42;
+        if (Math.abs(relAngle) > maxJackknife) {
+            relAngle = Math.sign(relAngle) * maxJackknife;
+            truck.trailerAngle = truck.angle + relAngle;
+        }
+
+        truck.trailerX = hitchX - Math.cos(truck.trailerAngle) * TRAILER_LENGTH;
+        truck.trailerY = hitchY - Math.sin(truck.trailerAngle) * TRAILER_LENGTH;
     }
 }
 
@@ -172,7 +168,6 @@ function isNearAnyRoad(px, py, minClearance = 190) {
 
 function generateRoadsideTrees() {
     const trees = [];
-    // Deterministischer Pseudo-Zufall, damit Bäume bei jedem Laden gleich stehen
     let seed = 421337;
     const rand = () => {
         seed = (seed * 1664525 + 1013904223) % 4294967296;
@@ -204,7 +199,6 @@ function generateRoadsideTrees() {
                 const baseY = y1 + dirY * dist;
 
                 for (const side of [-1, 1]) {
-                    // Nicht an jeder Position auf beiden Seiten, wirkt natürlicher
                     if (rand() < 0.22) continue;
 
                     const jitterDist = (rand() - 0.5) * 70;
@@ -243,7 +237,7 @@ function drawRoadsideTrees(targetCtx, treeSizeScale = 1) {
     }
 }
 
-// Hilfsfunktion: zeichnet eine Polylinie mit realistisch abgerundeten Kurven (arcTo)
+
 function traceRoundedPath(targetCtx, points, cornerRadius = 320) {
     if (!points || points.length === 0) return;
     targetCtx.beginPath();
@@ -258,9 +252,6 @@ function traceRoundedPath(targetCtx, points, cornerRadius = 320) {
         const prev = points[i - 1];
         const curr = points[i];
         const next = points[i + 1];
-
-        // Radius auf maximal 45 % der kürzeren angrenzenden Geraden begrenzen,
-        // damit sich Bögen bei kürzeren Abschnitten nicht überschlagen
         const len1 = Math.hypot(curr[0] - prev[0], curr[1] - prev[1]);
         const len2 = Math.hypot(next[0] - curr[0], next[1] - curr[1]);
         const safeRadius = Math.min(cornerRadius, len1 * 0.45, len2 * 0.45);
@@ -277,7 +268,7 @@ function drawRoadNetwork(targetCtx, roadWidth = 230, showLabels = true) {
     targetCtx.lineJoin = "round";
     const curveRadius = 340;
 
-    // 1. Äußerer Straßenrand / Bankett
+    // Äußerer Straßenrand
     targetCtx.strokeStyle = "#18181b";
     targetCtx.lineWidth = roadWidth + 24;
     for (const path of ROAD_PATHS) {
@@ -285,7 +276,7 @@ function drawRoadNetwork(targetCtx, roadWidth = 230, showLabels = true) {
         targetCtx.stroke();
     }
 
-    // 2. Asphaltdecke
+    // Asphaltdecke
     targetCtx.strokeStyle = "#3f3f46";
     targetCtx.lineWidth = roadWidth;
     for (const path of ROAD_PATHS) {
@@ -293,7 +284,7 @@ function drawRoadNetwork(targetCtx, roadWidth = 230, showLabels = true) {
         targetCtx.stroke();
     }
 
-    // 3. Gestrichelte Mittellinie (folgt exakt denselben Kurvenradien)
+    // Gestrichelte Mittellinie
     targetCtx.save();
     targetCtx.setLineDash([44, 44]);
     targetCtx.strokeStyle = "#e5e7eb";
@@ -304,14 +295,14 @@ function drawRoadNetwork(targetCtx, roadWidth = 230, showLabels = true) {
     }
     targetCtx.restore();
 
-    // Garage (HQ) blau
+    // Garage
     targetCtx.fillStyle = "rgba(59, 130, 246, 0.35)";
     targetCtx.strokeStyle = "#3b82f6";
     targetCtx.lineWidth = 12;
     targetCtx.fillRect(HQ_ZONE.x, HQ_ZONE.y, HQ_ZONE.w, HQ_ZONE.h);
     targetCtx.strokeRect(HQ_ZONE.x, HQ_ZONE.y, HQ_ZONE.w, HQ_ZONE.h);
 
-    // Logistikzentren rot (aktives Ziel gelb hervorgehoben)
+    // Logistikzentren Farbe
     for (const c of LOGISTICS_CENTERS) {
         const isTarget = state.active_job && state.active_job.target_id === c.id;
         targetCtx.fillStyle = isTarget ? "rgba(250, 204, 21, 0.28)" : "rgba(239, 68, 68, 0.35)";
@@ -458,7 +449,6 @@ function openJobModal(center, deliveredJob, reward, onTime) {
         });
         list.appendChild(card);
     });
-
     document.getElementById("job-modal").classList.add("open");
 }
 
@@ -484,10 +474,8 @@ function updateStaticHUD() {
 }
 
 function updateLiveTelemetry(dtSec) {
-    // Umrechnung der Canvas-Geschwindigkeit in einen realistischen km/h-Wert
     const kmh = Math.round(Math.abs(truck.speed) * 11.5);
     document.getElementById("hud-kmh").textContent = `${kmh} km/h`;
-
     const job = state.active_job;
     if (job) {
         if (remainingTimeSec !== null && !isJobModalOpen && !isBigMapOpen) {
@@ -566,7 +554,7 @@ function update(dtSec) {
             truck.y = nextY;
             truck.speed *= 0.85;
         } else {
-            // Grünfläche blockiert die Zugmaschine -> abbremsen
+            // Abbremsen auf Grünfläche
             truck.speed = 0;
         }
 
@@ -576,8 +564,6 @@ function update(dtSec) {
     updateLiveTelemetry(dtSec);
 }
 
-// Truck sitzt unten im Bild und zeigt fest nach oben (Fahrerhaus vorn); die Welt dreht & scrollt um ihn herum
-// Truck sitzt deutlich größer am unteren Bildschirmrand (Fahrerhaus oben, Ladefläche unten)
 function drawFirstPersonTopDownView() {
     ctx.fillStyle = lightsOn ? "#1b281a" : "#2b3d28";
     ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -586,7 +572,6 @@ function drawFirstPersonTopDownView() {
     const screenPivotY = canvas.height * 0.60;
     const worldForwardAngle = truck.angle + Math.PI / 2;
 
-    // 1. Welt um die Zugmaschine drehen und verschieben
     ctx.save();
     ctx.translate(screenPivotX, screenPivotY);
     ctx.rotate(-worldForwardAngle);
@@ -610,37 +595,27 @@ function drawFirstPersonTopDownView() {
         : 1;
     const baseCabH = refCabRatio * drawW;
 
-    // 2. Anhänger relativ zur Zugmaschine berechnen und zeichnen (liegt hinter der Zugmaschine)
-    const relTrailerX = truck.trailerX - truck.x;
-    const relTrailerY = truck.trailerY - truck.y;
-
-    // Welt-Differenz in das rotierte Bildschirm-Koordinatensystem umrechnen
-    const cosRot = Math.cos(-worldForwardAngle);
-    const sinRot = Math.sin(-worldForwardAngle);
-    const screenTrailerX = screenPivotX + (relTrailerX * cosRot - relTrailerY * sinRot);
-    const screenTrailerY = screenPivotY + (relTrailerX * sinRot + relTrailerY * cosRot);
+    const hitchY = baseCabH * 0.40;
     const relTrailerAngle = truck.trailerAngle - truck.angle;
 
     ctx.save();
-    ctx.translate(screenTrailerX, screenTrailerY);
+    ctx.translate(screenPivotX, screenPivotY + hitchY);
     ctx.rotate(relTrailerAngle);
     if (trailerImg.complete && trailerImg.naturalWidth > 0) {
         const trailerH = (trailerImg.naturalHeight / trailerImg.naturalWidth) * drawW;
-        // Hinter der Zugmaschine nach unten (+Y) versetzen
-        ctx.drawImage(trailerImg, -drawW / 2, baseCabH * 0.22, drawW, trailerH);
+        ctx.drawImage(trailerImg, -drawW / 2, 0, drawW, trailerH);
     } else {
         ctx.fillStyle = "#d1d5db";
-        ctx.fillRect(-drawW * 0.32, baseCabH * 0.25, drawW * 0.64, drawW * 1.45);
+        ctx.fillRect(-drawW * 0.32, 0, drawW * 0.64, drawW * 1.45);
     }
     ctx.restore();
 
-    // 3. Zugmaschine (Fahrerhaus) vorne am Drehpunkt zeichnen
     ctx.save();
     ctx.translate(screenPivotX, screenPivotY);
     if (cabImg.complete && cabImg.naturalWidth > 0) {
         const activeCabH = (cabImg.naturalHeight / cabImg.naturalWidth) * drawW;
         const lightConeExtra = useNight ? Math.max(0, activeCabH - baseCabH) : 0;
-        const snoutOffset = baseCabH * 0.14;
+        const snoutOffset = baseCabH * 0.57;
         const drawTopY = -snoutOffset - lightConeExtra;
         ctx.drawImage(cabImg, -drawW / 2, drawTopY, drawW, activeCabH);
     } else {
@@ -761,52 +736,38 @@ function buildRoadCollisionPath() {
     return path2d;
 }
 
-// Prüft, ob ein einzelner Weltpunkt auf Asphalt, im HQ oder in einem Logistikzentrum liegt
 function isPointOnDrivableSurface(px, py) {
     if (!roadCollisionPath) {
         roadCollisionPath = buildRoadCollisionPath();
     }
 
-    // 1. Im blauen HQ oder einem roten Logistikzentrum?
     if (isPointInRect(px, py, HQ_ZONE, 20)) return true;
     for (const c of LOGISTICS_CENTERS) {
         if (isPointInRect(px, py, c, 20)) return true;
     }
 
-    // 2. Auf der Straße (Straßenbreite 220 + kleiner Randpuffer für die Vorderräder)
     ctx.save();
     ctx.lineCap = "round";
     ctx.lineJoin = "round";
     ctx.lineWidth = 235;
     const onRoad = ctx.isPointInStroke(roadCollisionPath, px, py);
     ctx.restore();
-
     return onRoad;
 }
 
-// Prüft NUR den vorderen Teil des LKWs (Zugmaschine / Fahrerhaus) – der Anhänger dahinter darf auf die Grünfläche
+// Anhänger darf auf Grünfläche (zu breit)
 function isCabOnRoad(cabX, cabY, angle) {
     const cos = Math.cos(angle);
     const sin = Math.sin(angle);
-    // Seitlicher Vektor (links/rechts der Zugmaschine)
     const sideX = -sin;
     const sideY = cos;
-
-    // 3 Prüfpunkte nur im Bereich der Zugmaschine (Schnauze + linke/rechte Vorderachse)
     const checkPoints = [
-        { x: cabX + cos * 22, y: cabY + sin * 22 },                             // Schnauze vorn
+        { x: cabX + cos * 22, y: cabY + sin * 22 },                             // Schnauze
         { x: cabX - cos * 15 + sideX * 32, y: cabY - sin * 15 + sideY * 32 },   // Vorderrad rechts
         { x: cabX - cos * 15 - sideX * 32, y: cabY - sin * 15 - sideY * 32 },   // Vorderrad links
     ];
-
     return checkPoints.every((pt) => isPointOnDrivableSurface(pt.x, pt.y));
 }
-
-const lanternImg = new Image();
-lanternImg.src = "/static/lantern.png";
-
-// Straßenabschnitte in der Stadt (Bad Wiesnberghofheim & Bydgoszcz - Bromberg)
-const CITY_PATH_INDICES = [0, 1, 2, 3, 4, 8, 9, 10, 11];
 
 function generateCityLanterns() {
     const lanterns = [];
@@ -841,13 +802,7 @@ function generateCityLanterns() {
                     const insideHq = isPointInRect(lx, ly, HQ_ZONE, 60);
                     const insideCenter = LOGISTICS_CENTERS.some((c) => isPointInRect(lx, ly, c, 80));
                     if (insideHq || insideCenter) continue;
-
-                    // Etwas größeren Abstand zur Fahrbahnmitte wahren, damit der Mast nicht auf dem Asphalt steht
                     if (isNearAnyRoad(lx, ly, roadHalfWidth + 24)) continue;
-
-                    // Im Sprite zeigt der Lichtkopf nach links (-X) und der Sockel nach rechts (+X):
-                    // Für side = -1 (linke Straßenseite) soll der Lichtkopf nach rechts (+norm) zur Straße zeigen (+Math.PI)
-                    // Für side = +1 (rechte Straßenseite) soll der Lichtkopf nach links (-norm) zur Straße zeigen (0)
                     const facingAngle = segAngle + (side === -1 ? Math.PI : 0);
 
                     lanterns.push({

@@ -10,29 +10,22 @@
 <body>
     <!-- Overlay backdrop for mobile when menu is open -->
     <div class="sidebar-overlay" id="sidebar-overlay" onclick="toggleSidebar()"></div>
-
     <div class="top-bar">
         <a href="/home">
             <button id="login-home" class="top-bar-button">Home</button>
         </a>
     </div>
-    <div class="main-wrapper" class="rectangle">
-        
-        <h2>Anmeldung / Registrierung</h2>
-        
-        <!-- Eingabefelder -->
+    <div class="background-secondary" class="rectangle">
+        <h2>Anmeldung / Registrierung</h2><br>
          <div>
             <label>E-Mail:</label>
             <input type="email" id="email" placeholder="name@domain" required><br><br>
             <label>Passwort:</label>
             <input type="password" id="password" placeholder="password" required><br><br>
         </div>
-        <!-- Buttons -->
         <button class="button" id="login-btn">Anmelden</button>
         <button class="button" id="register-btn">Konto erstellen</button>
         <button class="button" id="logout-btn" style="display: none;">Abmelden</button>
-
-        <!-- Statusanzeige -->
         <p id="user-status"></p>
     </div>
 </body>
